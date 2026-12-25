@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kitaplığım — Kişisel Kitap Takip ve Not Uygulaması</title>
+  <meta name="theme-color" content="#7c3a2d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Kitaplığım" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">📚</div>
+        <div>
+          <h1>Kitaplığım</h1>
+          <p class="subtitle">Okudukların, okuyacakların, notların ve puanların tek bir rafta.</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="themeToggleBtn" class="btn btn-ghost" title="Karanlık / Aydınlık mod">🌙</button>
+        <button id="exportBtn" class="btn btn-ghost" title="Verileri JSON olarak yedekle">Yedekle</button>
+        <label class="btn btn-ghost" for="importInput" title="JSON yedeğinden geri yükle">Yükle</label>
+        <input id="importInput" type="file" accept="application/json" hidden />
+        <button id="addBookBtn" class="btn btn-primary">+ Kitap Ekle</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- İstatistik Şeridi -->
+    <section class="stats-grid" aria-label="Kitaplık Özeti">
+      <div class="stat-card">
+        <span class="stat-label">Toplam Kitap</span>
+        <strong id="statTotal" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-read">
+        <span class="stat-label">Okuduklarım</span>
+        <strong id="statRead" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-reading">
+        <span class="stat-label">Okuyorum</span>
+        <strong id="statReading" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-todo">
+        <span class="stat-label">Okuyacaklarım</span>
+        <strong id="statTodo" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card accent-rating">
+        <span class="stat-label">Ortalama Puan</span>
+        <strong id="statAvg" class="stat-value">—</strong>
+      </div>
+    </section>
+
+    <!-- Yıllık Okuma Hedefi -->
+    <section class="goal-card" aria-label="Yıllık Okuma Hedefi">
+      <div class="goal-header">
+        <div>
+          <strong id="goalTitle">2026 Okuma Hedefi</strong>
+          <span id="goalSummary" class="goal-summary">0 / 12 kitap okundu</span>
+        </div>
+        <button id="editGoalBtn" class="btn btn-small btn-ghost">Hedefi Düzenle</button>
+      </div>
+      <div class="progress-bar">
+        <div id="goalProgressFill" class="progress-fill goal-fill"></div>
+      </div>
+    </section>
+
+    <!-- Kontroller -->
+    <section class="controls">
+      <nav class="tabs" role="tablist" aria-label="Kategoriler">
+        <button class="tab active" data-category="all">Tümü</button>
+        <button class="tab" data-category="reading">Okuyorum</button>
+        <button class="tab" data-category="todo">Okuyacaklarım</button>
+        <button class="tab" data-category="read">Okuduklarım</button>
+        <button class="tab" data-category="dropped">Yarım Bıraktım</button>
+      </nav>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input id="searchInput" type="search" placeholder="Kitap, yazar, tür veya not ara..." />
+        </div>
+
+        <select id="sortSelect" aria-label="Sıralama">
+          <option value="newest">En yeni eklenen</option>
+          <option value="rating">Puana göre (Yüksek)</option>
+          <option value="title">Ada göre (A–Z)</option>
+          <option value="author">Yazara göre (A–Z)</option>
+        </select>
+
+        <div class="view-toggle" role="group" aria-label="Görünüm">
+          <button id="viewShelfBtn" class="view-btn active" title="Raf Görünümü">Kitaplık</button>
+          <button id="viewGridBtn" class="view-btn" title="Kart Görünümü">Kartlar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kitaplık İçeriği -->
+    <section id="booksContainer" class="books-container" aria-live="polite"></section>
+  </main>
+
+  <!-- Kitap Ekle / Düzenle Modalı -->
+  <div id="bookModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Yeni Kitap Ekle</h2>
+        <button class="icon-btn" id="closeBookModal" aria-label="Kapat">✕</button>
+      </div>
+
+      <form id="bookForm" class="form-grid">
+        <input type="hidden" id="bookId" />
+
+        <div class="field span-2">
+          <label for="titleInput">Kitap Adı *</label>
+          <input id="titleInput" type="text" required placeholder="Örn: Suç ve Ceza" />
+        </div>
+
+        <div class="field">
+          <label for="authorInput">Yazar *</label>
+          <input id="authorInput" type="text" required placeholder="Örn: Fyodor Dostoyevski" />
+        </div>
+
+        <div class="field">
+          <label for="categoryInput">Kategori</label>
+          <select id="categoryInput">
+            <option value="todo">Okuyacaklarım</option>
+            <option value="reading">Okuyorum</option>
+            <option value="read">Okuduklarım</option>
+            <option value="dropped">Yarım Bıraktım</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="genreInput">Tür</label>
+          <input id="genreInput" type="text" list="genreList" placeholder="Örn: Roman" />
+          <datalist id="genreList">
+            <option value="Roman" />
+            <option value="Klasik" />
+            <option value="Bilim Kurgu" />
+            <option value="Fantastik" />
+            <option value="Tarih" />
+            <option value="Felsefe" />
+            <option value="Kişisel Gelişim" />
+            <option value="Psikoloji" />
+            <option value="Biyografi" />
+            <option value="Şiir" />
+            <option value="Deneme" />
+          </datalist>
+        </div>
+
+        <div class="field">
+          <label for="totalPagesInput">Toplam Sayfa</label>
+          <input id="totalPagesInput" type="number" min="1" placeholder="Örn: 320" />
+        </div>
+
+        <div class="field">
+          <label for="currentPageInput">Okunan Sayfa</label>
+          <input id="currentPageInput" type="number" min="0" placeholder="0" />
+        </div>
+
+        <div class="field">
+          <label for="finishDateInput">Bitirme / Hedef Tarihi</label>
+          <input id="finishDateInput" type="date" />
+        </div>
+
+        <div class="field span-2">
+          <label>Puanım</label>
+          <div id="starPicker" class="star-picker" role="radiogroup" aria-label="Kitap puanı">
+            <button type="button" data-star="1" aria-label="1 yıldız">★</button>
+            <button type="button" data-star="2" aria-label="2 yıldız">★</button>
+            <button type="button" data-star="3" aria-label="3 yıldız">★</button>
+            <button type="button" data-star="4" aria-label="4 yıldız">★</button>
+            <button type="button" data-star="5" aria-label="5 yıldız">★</button>
+            <button type="button" id="clearStarBtn" class="clear-star">Temizle</button>
+          </div>
+          <input type="hidden" id="ratingInput" value="0" />
+        </div>
+
+        <div class="field span-2">
+          <label>Kitap Sırt / Kapak Rengi</label>
+          <div id="colorPicker" class="color-picker">
+            <button type="button" data-color="#7c3a2d" style="background:#7c3a2d" title="Bordo"></button>
+            <button type="button" data-color="#3e5c4a" style="background:#3e5c4a" title="Adaçayı Yeşili"></button>
+            <button type="button" data-color="#2f4858" style="background:#2f4858" title="Gece Mavisi"></button>
+            <button type="button" data-color="#a67c2e" style="background:#a67c2e" title="Hardal"></button>
+            <button type="button" data-color="#5c4033" style="background:#5c4033" title="Ceviz"></button>
+            <button type="button" data-color="#6b4e71" style="background:#6b4e71" title="Mürdüm"></button>
+            <button type="button" data-color="#4a6fa5" style="background:#4a6fa5" title="Klasik Mavi"></button>
+            <button type="button" data-color="#b55d4c" style="background:#b55d4c" title="Kiremit"></button>
+          </div>
+          <input type="hidden" id="colorInput" value="#7c3a2d" />
+        </div>
+
+        <div class="field span-2">
+          <label for="tagsInput">Etiketler (virgülle ayır)</label>
+          <input id="tagsInput" type="text" placeholder="Örn: favori, başucu, sürükleyici, türk edebiyatı" />
+        </div>
+
+        <div class="field span-2">
+          <label for="reviewInput">Değerlendirme / Yorum</label>
+          <textarea id="reviewInput" rows="3" placeholder="Kitap hakkında genel düşüncelerin, beğendiğin yönler..."></textarea>
+        </div>
+
+        <div class="modal-footer span-2">
+          <button type="button" class="btn btn-ghost" id="cancelBookModal">Vazgeç</button>
+          <button type="submit" class="btn btn-primary">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Kitap Detay & Notlar Modalı -->
+  <div id="detailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div>
+          <span id="detailBadge" class="badge"></span>
+          <h2 id="detailTitle"></h2>
+          <p id="detailAuthor" class="detail-author"></p>
+        </div>
+        <button class="icon-btn" id="closeDetailModal" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="detail-body">
+        <div class="detail-meta">
+          <div><span class="meta-label">Tür</span><strong id="detailGenre">—</strong></div>
+          <div><span class="meta-label">Puan</span><strong id="detailRating" class="stars-inline">—</strong></div>
+          <div><span class="meta-label">Sayfa</span><strong id="detailPages">—</strong></div>
+          <div><span class="meta-label">Tarih</span><strong id="detailDate">—</strong></div>
+        </div>
+
+        <div id="detailTags" class="detail-tags"></div>
+
+        <div id="detailProgressWrap" class="progress-wrap hidden">
+          <div class="progress-label">
+            <span>Okuma İlerlemesi</span>
+            <strong id="detailProgressText">0%</strong>
+          </div>
+          <div class="progress-bar">
+            <div id="detailProgressFill" class="progress-fill"></div>
+          </div>
+          <div class="progress-quick">
+            <input id="quickPageInput" type="number" min="0" placeholder="Sayfa" />
+            <button id="saveQuickPageBtn" class="btn btn-small btn-secondary">Güncelle</button>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h3>Değerlendirmem</h3>
+          <p id="detailReview" class="review-text"></p>
+        </div>
+
+        <div class="detail-section">
+          <h3>Notlarım & Alıntılar</h3>
+          <form id="noteForm" class="note-form">
+            <textarea id="noteInput" rows="2" placeholder="Bir not, düşünce veya beğendiğin bir alıntı yaz..."></textarea>
+            <div class="note-form-row">
+              <input id="notePageInput" type="number" min="1" placeholder="Sayfa no (isteğe bağlı)" />
+              <button type="submit" class="btn btn-small btn-primary">Not Ekle</button>
+            </div>
+          </form>
+          <ul id="notesList" class="notes-list"></ul>
+        </div>
+      </div>
+
+      <div class="modal-footer space-between">
+        <button id="deleteBookBtn" class="btn btn-danger">Kitabı Sil</button>
+        <div class="footer-right">
+          <button id="editBookBtn" class="btn btn-secondary">Düzenle</button>
+          <button id="closeDetailFooterBtn" class="btn btn-ghost">Kapat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

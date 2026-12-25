@@ -1,0 +1,18 @@
+{
+  "name": "Kitaplığım — Kişisel Kitap Takip",
+  "short_name": "Kitaplığım",
+  "description": "Okuduklarını, okuyacaklarını, notlarını ve puanlarını tek bir rafta tut.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f1e7",
+  "theme_color": "#7c3a2d",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
